@@ -35,7 +35,7 @@ def figura2(df):
     for cond, g in df.groupby("condicao"):
         ax.errorbar(g.alpha, g.u_pct, yerr=1.96 * g.u_ep_pct, fmt="o-", ms=4, capsize=2, label=cond)
     ax.set(xlabel="ocupação α", ylabel="demanda não atendida u (%)",
-           title="192 docentes; 60% em DE; remunerados com 60% da demanda")
+           title="192 docentes, todos em DE (IFMG: 99,8%); remunerados com 60% da demanda")
     ax.grid(alpha=0.3)
     ax.legend()
     fig.tight_layout()

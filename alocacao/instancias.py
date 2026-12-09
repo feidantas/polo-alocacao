@@ -56,7 +56,7 @@ def gerar_campus(
     alpha: float,
     rng: np.random.Generator,
     aptidoes_medias: float = 3.0,
-    frac_de: float = 0.6,
+    frac_de: float = 1.0,
     frac_remunerados: float = 0.5,
     peso_remunerados: float = 0.5,
 ) -> Campus:

@@ -31,7 +31,7 @@ A propriedade `alpha` é a ocupação: soma de D_j dividida pela soma de C_i.
 **`gerar_campus`**, passo a passo:
 1. `m = n // 3`: um projeto para cada três docentes.
 2. `regencia` é sorteada entre 14 e 18 e `gestao` entre 0 e 6. `rng.integers(14, 19)` exclui o 19. Então C_i fica entre 40 − 18 − 6 − 6 = 10 h e 40 − 14 − 0 − 6 = 20 h.
-3. `de = rng.random(n) < frac_de` marca cada docente como DE com probabilidade 0,6.
+3. `de = rng.random(n) < frac_de` marca cada docente como DE com probabilidade `frac_de`; o padrão é 1,0, porque 99,8% dos docentes do IFMG estão em DE (Portal da Transparência, set/2026).
 4. Exatamente metade dos projetos é sorteada como remunerada.
 5. **Competências:** cada par (i, j) é apto com probabilidade p = 3/m. O número de aptos por projeto segue uma binomial(n, 3/m), com média 9. Como há m projetos, o mínimo entre eles cai quando m cresce: é a estatística de extremos que explica por que campi grandes deixam de ser factíveis mais cedo.
 6. **Demanda:** o total é α·ΣC_i. A divisão entre projetos usa pesos sorteados de uma gama de forma 5 (coeficiente de variação 1/√5 ≈ 0,45). `peso_remunerados` define que fração do total vai para os remunerados: 0,5 por padrão e 0,6 no experimento do teto.
@@ -79,7 +79,7 @@ A propriedade `alpha` é a ocupação: soma de D_j dividida pela soma de C_i.
 - No protótipo, o controle "multiplicar a demanda" faz o cenário "e se entrar um contrato novo?".
 
 **Exercício 6 (o mais importante, para a apresentação).** Abra o protótipo com o exemplo e mostre o seguinte:
-1. Com o teto ligado: α = 74% e u = 2,1%, com o P06 descoberto.
+1. Com o teto ligado: α = 74% e u = 8,3%, com o P06 descoberto em 8 h.
 2. Desligue o teto: u = 0.
 3. Volte o teto e aumente a demanda para 1,1 e veja quais projetos estouram.
 

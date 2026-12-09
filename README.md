@@ -25,7 +25,7 @@ pytest -q                        # 4 testes, menos de 1 s
 
 - Horas livres de cada docente: 40 h menos regência (14 a 18 h), gestão (0 a 6 h) e preparo (6 h), conforme a Resolução CONSUP/IFMG nº 36/2021.
 - Um projeto para cada três docentes; cada docente é apto, em média, a 3 projetos e dedica no máximo 8 h semanais a cada um.
-- Metade dos projetos é remunerada (Lei 12.772/2012, art. 21, XII); 60% dos docentes estão em DE e, com o teto ligado, somam no máximo 8 h semanais nesses projetos (art. 21, § 4º: 416 h/ano).
+- Metade dos projetos é remunerada (Lei 12.772/2012, art. 21, XII); todos os docentes estão em DE, como no IFMG real (Portal da Transparência, set/2026: 1.066 de 1.068 docentes EBTT efetivos, 99,8%), e, com o teto ligado, somam no máximo 8 h semanais nesses projetos (art. 21, § 4º: 416 h/ano).
 - Ocupação α = horas demandadas ÷ horas livres.
 
 Rede de fluxo: `fonte → docente (C_i) → [nó DE, 8 h] → projeto (8 h por par apto) → sumidouro (D_j)`. O fluxo máximo é a maior quantidade de horas que qualquer alocação consegue atender (teorema do fluxo máximo e corte mínimo). Com coordenação obrigatória, limite de projetos por pessoa e equidade, o problema deixa de ser um fluxo e passa a ser NP-difícil; aí entram o MILP e o Monte Carlo do projeto.
@@ -33,14 +33,14 @@ Rede de fluxo: `fonte → docente (C_i) → [nó DE, 8 h] → projeto (8 h por p
 ## Resultados (sementes fixas: os números são sempre os mesmos)
 
 - A chance de cobrir 100% da demanda cai a 50% perto de α ≈ 0,68 com 48 docentes e perto de α ≈ 0,33 com 384.
-- A demanda não atendida u(α) quase não depende do tamanho do campus: com α = 0,8, fica entre 3,3% e 4,9%.
-- Com 192 docentes e α = 0,85, o teto de DE eleva u de 6,5% para 9,5% (cerca de 50% a mais).
+- A demanda não atendida u(α) quase não depende do tamanho do campus: com α = 0,8, fica entre 4,0% e 6,0%.
+- Com 192 docentes e α = 0,85, o teto de DE eleva u de 6,5% para 14,2% (diferença pareada de 7,7 ± 0,4 pontos). `sensibilidade_de.py` mostra o efeito com 60%, 75%, 90% e 100% em DE.
 
 Tabelas em `resultados/*.csv`, figuras em `resultados/*.png`.
 
 ## Protótipo
 
-O arquivo `dados_exemplo/equipe_ficticia.xlsx` traz uma equipe e uma carteira **fictícias**. Com o teto ligado, a carteira usa 74% das horas livres e mesmo assim deixa 2,1% da demanda descoberta. Sem o teto, cobre tudo. Para usar dados próprios, mantenha as abas e colunas do exemplo.
+O arquivo `dados_exemplo/equipe_ficticia.xlsx` traz uma equipe e uma carteira **fictícias**. Com o teto ligado, a carteira usa 74% das horas livres e mesmo assim deixa 8,3% da demanda descoberta (todos em DE). Sem o teto, cobre tudo. Para usar dados próprios, mantenha as abas e colunas do exemplo.
 
 Há duas versões do protótipo, com o mesmo modelo e os mesmos números:
 

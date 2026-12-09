@@ -7,13 +7,13 @@ docentes = [
     # nome, horas livres, DE, competências
     ("Ana (Formiga)", 14, "sim", "P01, P02"),
     ("Bruno (Formiga)", 10, "sim", "P01, P05"),
-    ("Carla (Bambuí)", 16, "não", "P02, P03"),
+    ("Carla (Bambuí)", 16, "sim", "P02, P03"),
     ("Diego (Bambuí)", 12, "sim", "P03"),
     ("Elisa (Ouro Preto)", 18, "sim", "P04, P06"),
-    ("Fábio (Ouro Preto)", 8, "não", "P04"),
+    ("Fábio (Ouro Preto)", 8, "sim", "P04"),
     ("Gabriela (S. J. Evangelista)", 14, "sim", "P05, P06"),
     ("Hugo (Ipatinga)", 12, "sim", "P02, P06"),
-    ("Íris (Betim)", 16, "não", "P01, P03, P04"),
+    ("Íris (Betim)", 16, "sim", "P01, P03, P04"),
     ("João (Governador Valadares)", 10, "sim", "P05"),
 ]
 projetos = [
