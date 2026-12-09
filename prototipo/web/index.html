@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alocação de horas – protótipo</title>
+<meta name="claude:search" content="Protótipo web que calcula a alocação ótima de horas de docentes em projetos de pesquisa e inovação por fluxo máximo em rede. A pessoa carrega uma planilha de equipe e projetos ou usa o exemplo fictício, liga ou desliga um teto de horas, ajusta a demanda e afasta pessoas para ver a demanda descoberta. Mostra a rede docente-projeto, barras por projeto e tabelas, em preto, branco e vermelho.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ferramenta de trabalho, clara e seca, para mostrar ao vivo a uma banca.
+   IDEA: um quadro de horários suíço: números grandes, régua grossa, vermelho só para o que falta.
+   PICTURE: a rede docente → projeto desenhada ao vivo, espessura = horas, vermelho = demanda descoberta.
+   COLOUR and TYPE: branco, preto, vermelho sinal #e4002b, um cinza; Archivo larga nos números.
+   LAYOUT: controles e números à esquerda, rede grande à direita; tabelas abaixo em faixa inteira. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#0e0e0e,#f2f2f2);--mute:light-dark(#6b6b6b,#a0a0a0);--line:light-dark(#d9d9d9,#333);--soft:light-dark(#f3f3f3,#1a1a1a);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,44px) max(4vw,16px);max-width:1320px;margin:0 auto}
+header.band{border-top:10px solid var(--ink);padding-bottom:0}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.05;font-weight:800;font-stretch:112%;margin:0 0 6px;text-wrap:balance}
+h2{font-size:20px;font-weight:800;margin:0 0 10px}
+.sub{color:var(--mute);margin:0;max-width:70ch}
+.top{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:3px solid var(--ink);margin-bottom:18px}
+.num{padding:10px 8px 10px 0}
+.num b{display:block;font-size:clamp(26px,2.9vw,36px);font-weight:800;font-stretch:118%;line-height:1;font-variant-numeric:tabular-nums}
+.num span{display:block;font-size:13px;line-height:1.3;margin-top:4px;color:var(--mute)}
+.num.bad b{color:var(--red)}
+.ctl{display:grid;gap:14px}
+.ctl label{display:flex;gap:10px;align-items:center;cursor:pointer}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink);flex:none}
+input[type=range]{width:100%;accent-color:var(--red);height:44px}
+button,.file{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:8px 14px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;border-radius:0;display:inline-flex;align-items:center}
+button:hover,.file:hover{background:var(--ink);color:var(--bg)}
+button:focus-visible,.file:focus-within,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.msg{border-left:6px solid var(--red);background:var(--soft);padding:10px 14px;margin:0 0 14px}
+.msg:empty{display:none}
+.ok{border-left-color:var(--ink)}
+.small{font-size:13px;color:var(--mute)}
+.fig{position:relative;min-height:440px;border-top:3px solid var(--ink)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:22px;height:6px;vertical-align:middle;margin-right:6px;background:var(--ink)}
+.legend i.r{background:var(--red)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600;border-bottom:2px solid var(--ink)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.red{color:var(--red);font-weight:700}
+tr.off td{color:var(--mute);text-decoration:line-through}
+.bar{height:8px;background:var(--line);margin-top:5px;display:flex}
+.bar>i{display:block;height:100%;background:var(--ink)}.bar>i.r{background:var(--red)}
+pre,.scroll{overflow-x:auto}
+footer{border-top:3px solid var(--ink)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){svg path{transition:stroke-width .35s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+  <h1>Alocação ótima de horas em projetos de PD&amp;I</h1>
+  <p class="sub">Protótipo do projeto de Professor Visitante, Edital IFMG 1225/2026. Ótimo exato por fluxo máximo em rede, calculado no próprio navegador, sem servidor. <span id="fonte">Dados de exemplo fictícios.</span></p>
+</header>
+
+<section class="band top">
+  <div>
+    <div class="nums">
+      <div class="num" id="nA"><b>–</b><span>ocupação α (demanda ÷ horas livres)</span></div>
+      <div class="num" id="nU"><b>–</b><span>demanda descoberta u</span></div>
+      <div class="num" id="nF"><b>–</b><span>carteira factível?</span></div>
+    </div>
+    <p class="msg" id="msg"></p>
+    <div class="ctl">
+      <label><input type="checkbox" id="teto" checked> Teto de 8 h/semana em projetos remunerados para docentes em DE (Lei 12.772/2012, art. 21, § 4º)</label>
+      <div>
+        <label for="fator" style="cursor:default">Cenário: demanda de todos os projetos × <b id="fv">1,00</b></label>
+        <input type="range" id="fator" min="0.5" max="1.5" step="0.05" value="1">
+      </div>
+      <div class="row">
+        <span class="file"><input type="file" id="arq" accept=".xlsx">Carregar planilha (.xlsx)</span>
+        <button id="ex">Usar exemplo</button>
+      </div>
+      <p class="small" style="margin:0">Planilha com abas <b>docentes</b> (nome, horas_livres, de, competencias) e <b>projetos</b> (codigo, nome, demanda_horas_semanais, remunerado). Também pode soltar o arquivo nesta página.</p>
+    </div>
+  </div>
+  <div>
+    <div class="fig" id="fig"><svg id="net" role="img" aria-label="Rede de docentes e projetos com as horas alocadas"></svg></div>
+    <div class="legend"><span><i></i>horas alocadas (espessura)</span><span><i class="r"></i>demanda descoberta</span><span>clique num nome à esquerda para afastar a pessoa</span></div>
+  </div>
+</section>
+
+<section class="band grid2">
+  <div><h2>Projetos</h2><p class="small" style="margin-top:-6px">Os com demanda descoberta aparecem primeiro.</p><div id="tp"></div></div>
+  <div><h2>Pessoas</h2><p class="small" style="margin-top:-6px">Desmarque para simular um afastamento.</p><div id="tg"></div></div>
+</section>
+
+<section class="band">
+  <h2>Alocação ótima (horas semanais)</h2>
+  <div class="scroll" id="ta"></div>
+  <div class="row" style="margin-top:12px"><button id="cp">Copiar alocação (CSV)</button><button id="dl">Baixar alocação (.csv)</button><span class="small" id="cpm"></span></div>
+</section>
+
+<footer class="band small">
+  <p>Modelo: fonte → docente (horas livres) → [nó DE, 8 h, para projetos remunerados] → projeto (até 8 h por pessoa) → sumidouro (demanda). O valor do fluxo máximo é o total de horas atendíveis; nenhuma alocação atende mais (teorema do fluxo máximo e corte mínimo). Pode haver outras alocações com o mesmo total. Código aberto: <a href="https://github.com/feidantas/polo-alocacao">github.com/feidantas/polo-alocacao</a>.</p>
+</footer>
+
+<script>
+{
+const EX={docentes:[["Ana (Formiga)",14,1,"P01, P02"],["Bruno (Formiga)",10,1,"P01, P05"],["Carla (Bambuí)",16,0,"P02, P03"],["Diego (Bambuí)",12,1,"P03"],["Elisa (Ouro Preto)",18,1,"P04, P06"],["Fábio (Ouro Preto)",8,0,"P04"],["Gabriela (S. J. Evangelista)",14,1,"P05, P06"],["Hugo (Ipatinga)",12,1,"P02, P06"],["Íris (Betim)",16,0,"P01, P03, P04"],["João (Governador Valadares)",10,1,"P05"]],
+projetos:[["P01","Visão computacional embarcada",22,1],["P02","Bateria e gestão térmica",16,1],["P03","Telemetria veicular",12,0],["P04","Gêmeo digital de linha",14,1],["P05","Sensor de pneus",12,0],["P06","Algoritmo de roteirização",20,1]]};
+const TETO=8,MAXP=8,EPS=1e-9;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const f1=x=>(Math.round(x*10)/10).toLocaleString("pt-BR",{maximumFractionDigits:1});
+const pct=x=>(100*x).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+"%";
+let C=null,off=new Set();
+
+function campusFrom(doc,proj){
+  const cod=proj.map(p=>String(p[0]).trim()),idx=new Map(cod.map((c,j)=>[c,j]));
+  const apt=doc.map(d=>{const a=new Array(cod.length).fill(0);String(d[3]||"").split(",").map(s=>s.trim()).filter(Boolean).forEach(c=>{if(!idx.has(c))throw new Error(`Projeto "${c}" citado em competencias não existe na aba projetos.`);a[idx.get(c)]=1});return a});
+  return{nomesD:doc.map(d=>String(d[0])),horas:doc.map(d=>+d[1]||0),de:doc.map(d=>!!d[2]),cod,nomesP:proj.map(p=>String(p[1])),dem:proj.map(p=>+p[2]||0),rem:proj.map(p=>!!p[3]),apt};
+}
+
+// Dinic: fluxo máximo exato
+function maxflow(N,edges,s,t){
+  const g=Array.from({length:N},()=>[]),E=[];
+  for(const[u,v,c]of edges){g[u].push(E.length);E.push({v,c,f:0});g[v].push(E.length);E.push({v:u,c:0,f:0})}
+  let total=0;const lvl=new Int32Array(N),it=new Int32Array(N);
+  const bfs=()=>{lvl.fill(-1);lvl[s]=0;const q=[s];for(let k=0;k<q.length;k++){const u=q[k];for(const e of g[u]){const x=E[e];if(lvl[x.v]<0&&x.c-x.f>EPS){lvl[x.v]=lvl[u]+1;q.push(x.v)}}}return lvl[t]>=0};
+  const dfs=(u,push)=>{if(u===t)return push;for(;it[u]<g[u].length;it[u]++){const e=g[u][it[u]],x=E[e];if(lvl[x.v]===lvl[u]+1&&x.c-x.f>EPS){const d=dfs(x.v,Math.min(push,x.c-x.f));if(d>EPS){x.f+=d;E[e^1].f-=d;return d}}}return 0};
+  while(bfs()){it.fill(0);let p;while((p=dfs(s,Infinity))>EPS)total+=p}
+  return{total,E};
+}
+
+function resolver(c,teto,fator){
+  const n=c.horas.length,m=c.dem.length,S=0,T=1,D=i=>2+i,DE=i=>2+n+i,P=j=>2+2*n+j;
+  const dem=c.dem.map(d=>d*fator),edges=[],tag=[];
+  for(let i=0;i<n;i++){
+    if(off.has(i))continue;
+    edges.push([S,D(i),c.horas[i]]);tag.push(null);
+    const usa=teto&&c.de[i];
+    if(usa){edges.push([D(i),DE(i),TETO]);tag.push(null)}
+    for(let j=0;j<m;j++)if(c.apt[i][j]){edges.push([usa&&c.rem[j]?DE(i):D(i),P(j),MAXP]);tag.push([i,j])}
+  }
+  for(let j=0;j<m;j++){edges.push([P(j),T,dem[j]]);tag.push(null)}
+  const{total,E}=maxflow(2+2*n+m,edges,S,T);
+  const A=Array.from({length:n},()=>new Array(m).fill(0));
+  tag.forEach((t,k)=>{if(t)A[t[0]][t[1]]+=E[2*k].f});
+  const dt=dem.reduce((a,b)=>a+b,0),livres=c.horas.reduce((a,h,i)=>a+(off.has(i)?0:h),0);
+  return{A,dem,total,dt,u:dt>0?Math.max(0,1-total/dt):0,alpha:livres>0?dt/livres:Infinity};
+}
+
+function render(){
+  if(!C)return;
+  const teto=$("teto").checked,fator=+$("fator").value;
+  $("fv").textContent=fator.toLocaleString("pt-BR",{minimumFractionDigits:2});
+  const r=resolver(C,teto,fator),n=C.horas.length,m=C.dem.length,fact=r.u<1e-9;
+  r.at=C.dem.map((_,j)=>r.A.reduce((a,row)=>a+row[j],0));
+  r.us=r.A.map(row=>row.reduce((a,b)=>a+b,0));
+  $("nA").querySelector("b").textContent=isFinite(r.alpha)?Math.round(100*r.alpha)+"%":"–";
+  $("nU").querySelector("b").textContent=pct(r.u);$("nU").classList.toggle("bad",!fact);
+  $("nF").querySelector("b").textContent=fact?"sim":"não";$("nF").classList.toggle("bad",!fact);
+  const msg=$("msg");msg.classList.remove("ok");
+  if(!fact&&r.alpha<1)msg.textContent=`Sobram ${Math.round(100*(1-r.alpha))}% das horas livres, mas ainda falta cobrir ${pct(r.u)} da demanda: falta competência ou horas no lugar certo, não horas no total.`;
+  else if(!fact)msg.textContent=`A demanda passa das horas livres (α = ${Math.round(100*r.alpha)}%): nenhuma alocação cobre a carteira.`;
+  else{msg.textContent="Toda a demanda é coberta com estas pessoas e estas regras.";msg.classList.add("ok")}
+  // projetos
+  const ord=[...Array(m).keys()].sort((a,b)=>(r.dem[b]-r.at[b])-(r.dem[a]-r.at[a]));
+  $("tp").innerHTML=`<table class="stack"><thead><tr><th>Projeto</th><th class="n">Demanda</th><th class="n">Atendida</th><th class="n">Descoberta</th><th class="n">Aptos</th></tr></thead><tbody>${ord.map(j=>{const d=Math.max(0,r.dem[j]-r.at[j]),apt=C.apt.filter((a,i)=>a[j]&&!off.has(i)).length,w=r.dem[j]||1;
+    return`<tr><td><b>${esc(C.cod[j])}</b> ${esc(C.nomesP[j])}${C.rem[j]?' <span class="small">· remunerado</span>':''}<div class="bar"><i style="width:${100*r.at[j]/w}%"></i><i class="r" style="width:${100*d/w}%"></i></div></td><td class="n">${f1(r.dem[j])}</td><td class="n">${f1(r.at[j])}</td><td class="n${d>1e-6?' red':''}">${f1(d)}</td><td class="n">${apt}</td></tr>`}).join("")}</tbody></table>`;
+  // pessoas
+  $("tg").innerHTML=`<table class="stack"><thead><tr><th>Disponível</th><th>Docente</th><th class="n">Livres</th><th class="n">Alocadas</th><th class="n">Em remun.</th></tr></thead><tbody>${C.nomesD.map((nm,i)=>{const rem=r.A[i].reduce((a,h,j)=>a+(C.rem[j]?h:0),0);
+    return`<tr class="${off.has(i)?'off':''}"><td><input type="checkbox" data-i="${i}" ${off.has(i)?'':'checked'} aria-label="Disponível: ${esc(nm)}"></td><td>${esc(nm)}${C.de[i]?' <span class="small">· DE</span>':''}</td><td class="n">${f1(C.horas[i])}</td><td class="n">${f1(r.us[i])}</td><td class="n">${f1(rem)}</td></tr>`}).join("")}</tbody></table>`;
+  // alocação
+  const js=[...Array(m).keys()].filter(j=>r.at[j]>1e-6),is=[...Array(n).keys()].filter(i=>r.us[i]>1e-6);
+  $("ta").innerHTML=`<table><thead><tr><th>Docente</th>${js.map(j=>`<th class="n" title="${esc(C.nomesP[j])}">${esc(C.cod[j])}</th>`).join("")}<th class="n">Total</th></tr></thead><tbody>${is.map(i=>`<tr><td>${esc(C.nomesD[i])}</td>${js.map(j=>`<td class="n">${r.A[i][j]>1e-6?f1(r.A[i][j]):""}</td>`).join("")}<td class="n"><b>${f1(r.us[i])}</b></td></tr>`).join("")}</tbody></table>`;
+  window._r=r;draw();
+}
+
+const net=$("net");
+function draw(){
+  const r=window._r;if(!C||!r)return;
+  const W=net.clientWidth,H=net.clientHeight,n=C.horas.length,m=C.dem.length,narrow=W<520;
+  const xl=narrow?110:Math.min(240,W*.3),xr=W-(narrow?70:Math.min(260,W*.32)),top=24,bot=H-16;
+  const yd=i=>top+(bot-top)*(n>1?i/(n-1):.5),yp=j=>top+(bot-top)*(m>1?j/(m-1):.5);
+  const mx=Math.max(1,...r.A.flat()),ink="var(--ink)",red="var(--red)";
+  let s="";
+  for(let i=0;i<n;i++)for(let j=0;j<m;j++)if(C.apt[i][j]){const h=r.A[i][j],x1=xl+8,x2=xr-8,y1=yd(i),y2=yp(j),cx=(x1+x2)/2;
+    s+=`<path d="M${x1},${y1} C${cx},${y1} ${cx},${y2} ${x2},${y2}" fill="none" stroke="${h>1e-6?ink:'var(--line)'}" stroke-width="${h>1e-6?1+7*h/mx:1}" stroke-dasharray="${h>1e-6||off.has(i)?'':'3 4'}" opacity="${off.has(i)?.25:h>1e-6?.85:1}"><title>${esc(C.nomesD[i])} → ${esc(C.cod[j])}: ${f1(h)} h/sem</title></path>`}
+  for(let i=0;i<n;i++){const nm=narrow?C.nomesD[i].split(" ")[0]:C.nomesD[i];
+    s+=`<g data-i="${i}" style="cursor:pointer" opacity="${off.has(i)?.35:1}"><circle cx="${xl}" cy="${yd(i)}" r="6" fill="${off.has(i)?'var(--bg)':ink}" stroke="${ink}" stroke-width="2"/><text x="${xl-12}" y="${yd(i)+4}" text-anchor="end" font-size="${narrow?11:13}" fill="${ink}" ${off.has(i)?'text-decoration="line-through"':''}>${esc(nm)}</text></g>`}
+  for(let j=0;j<m;j++){const d=Math.max(0,r.dem[j]-r.at[j]),bad=d>1e-6;
+    s+=`<rect x="${xr-2}" y="${yp(j)-9}" width="12" height="18" fill="${bad?red:ink}"/><text x="${xr+16}" y="${yp(j)+1}" font-size="13" font-weight="700" fill="${bad?red:ink}">${esc(C.cod[j])}${bad?` −${f1(d)} h`:''}</text>${narrow?'':`<text x="${xr+16}" y="${yp(j)+16}" font-size="11" fill="var(--mute)">${esc(C.nomesP[j].slice(0,30))}</text>`}`}
+  net.innerHTML=s;
+}
+const ro=new ResizeObserver(draw);ro.observe(net);
+net.addEventListener("click",e=>{const g=e.target.closest("g[data-i]");if(g)toggle(+g.dataset.i)});
+$("tg").addEventListener("change",e=>{if(e.target.dataset.i!=null)toggle(+e.target.dataset.i)});
+function toggle(i){off.has(i)?off.delete(i):off.add(i);render()}
+$("teto").addEventListener("change",render);$("fator").addEventListener("input",render);
+$("ex").addEventListener("click",()=>{load(campusFrom(EX.docentes,EX.projetos),"Dados de exemplo fictícios.")});
+function load(c,label){C=c;off=new Set();$("fonte").textContent=label;render()}
+
+function csv(){const r=window._r;if(!r)return"";const L=[["docente",...C.cod.map((c,j)=>c+" "+C.nomesP[j])].join(";")];C.nomesD.forEach((nm,i)=>L.push([nm,...r.A[i].map(h=>f1(h))].join(";")));return L.join("\n")}
+$("cp").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(csv());$("cpm").textContent="Copiado."}catch{$("cpm").textContent="O navegador não permitiu copiar aqui."}});
+$("dl").addEventListener("click",()=>{try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+csv()],{type:"text/csv"}));a.download="alocacao.csv";document.body.append(a);a.click();a.remove();$("cpm").textContent="Se nada baixou, use Copiar."}catch{$("cpm").textContent="Use Copiar."}});
+
+// leitor de .xlsx sem bibliotecas (zip + XML)
+async function unzip(buf){
+  const dv=new DataView(buf),u8=new Uint8Array(buf),out={},td=new TextDecoder();
+  let e=buf.byteLength-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error("Arquivo não é um .xlsx válido.");
+  let p=dv.getUint32(e+16,true);const cnt=dv.getUint16(e+10,true);
+  for(let k=0;k<cnt;k++){const meth=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+    const name=td.decode(u8.subarray(p+46,p+46+nl));p+=46+nl+xl+cl;
+    if(!/^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/.+\.xml)$/.test(name))continue;
+    const st=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true),raw=u8.subarray(st,st+cs);
+    out[name]=meth===0?td.decode(raw):await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text()}
+  return out;
+}
+async function lerXlsx(file){
+  const z=await unzip(await file.arrayBuffer()),X=s=>new DOMParser().parseFromString(s,"application/xml");
+  const ss=z["xl/sharedStrings.xml"]?[...X(z["xl/sharedStrings.xml"]).getElementsByTagName("si")].map(si=>[...si.getElementsByTagName("t")].map(t=>t.textContent).join("")):[];
+  const rels={};[...X(z["xl/_rels/workbook.xml.rels"]).getElementsByTagName("Relationship")].forEach(r=>rels[r.getAttribute("Id")]=r.getAttribute("Target").replace(/^\/?(xl\/)?/,"xl/"));
+  const abas={};
+  for(const sh of X(z["xl/workbook.xml"]).getElementsByTagName("sheet")){
+    const rid=sh.getAttribute("r:id")||sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id"),xml=z[rels[rid]];if(!xml)continue;
+    const rows=[];for(const row of X(xml).getElementsByTagName("row")){const r=[];for(const c of row.getElementsByTagName("c")){const col=c.getAttribute("r").replace(/\d+/g,"").split("").reduce((a,ch)=>a*26+ch.charCodeAt(0)-64,0)-1,t=c.getAttribute("t"),v=c.getElementsByTagName("v")[0]?.textContent;
+      r[col]=t==="s"?ss[+v]:t==="inlineStr"?[...c.getElementsByTagName("t")].map(x=>x.textContent).join(""):t==="str"||t==="b"?v:v!=null?+v:undefined}rows.push(r)}
+    abas[sh.getAttribute("name").trim().toLowerCase()]=rows}
+  const tab=(nome,cols)=>{const rows=abas[nome];if(!rows)throw new Error(`Falta a aba "${nome}".`);const h=rows[0].map(x=>String(x??"").trim().toLowerCase());
+    const ix=cols.map(c=>{const k=h.indexOf(c);if(k<0)throw new Error(`Falta a coluna "${c}" na aba ${nome}.`);return k});
+    return rows.slice(1).filter(r=>r.some(v=>v!=null&&v!=="")).map(r=>ix.map(k=>r[k]))};
+  const SIM=new Set(["sim","s","yes","y","1","true","verdadeiro","x"]),sim=v=>SIM.has(String(v??"").trim().toLowerCase());
+  return campusFrom(tab("docentes",["nome","horas_livres","de","competencias"]).map(r=>[r[0],r[1],sim(r[2]),r[3]]),tab("projetos",["codigo","nome","demanda_horas_semanais","remunerado"]).map(r=>[r[0],r[1],r[2],sim(r[3])]));
+}
+async function abrir(file){try{load(await lerXlsx(file),`Planilha: ${file.name}.`)}catch(err){const m=$("msg");m.classList.remove("ok");m.textContent="Não consegui ler a planilha: "+err.message}}
+$("arq").addEventListener("change",e=>{if(e.target.files[0])abrir(e.target.files[0])});
+addEventListener("dragover",e=>e.preventDefault());addEventListener("drop",e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)abrir(f)});
+if(window.top!==window)$("dl").hidden=true;
+window._test={campusFrom,resolver,lerXlsx,EX,setOff:s=>{off=s}};
+load(campusFrom(EX.docentes,EX.projetos),"Dados de exemplo fictícios.");
+}
+</script>
+</body>
+</html>

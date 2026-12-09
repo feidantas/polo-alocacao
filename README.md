@@ -42,6 +42,11 @@ Tabelas em `resultados/*.csv`, figuras em `resultados/*.png`.
 
 O arquivo `dados_exemplo/equipe_ficticia.xlsx` traz uma equipe e uma carteira **fictícias**. Com o teto ligado, a carteira usa 74% das horas livres e mesmo assim deixa 2,1% da demanda descoberta. Sem o teto, cobre tudo. Para usar dados próprios, mantenha as abas e colunas do exemplo.
 
+Há duas versões do protótipo, com o mesmo modelo e os mesmos números:
+
+- `prototipo/web/index.html`: versão web, um arquivo só, sem instalar nada. Abra no navegador (funciona sem internet). Calcula o fluxo máximo em JavaScript (algoritmo de Dinic), lê a planilha `.xlsx` no próprio navegador e permite ligar e desligar o teto, mudar a demanda e afastar pessoas clicando no nome. Foi conferida contra a versão Python em 40 instâncias aleatórias (diferença máxima de 1e-12 h).
+- `prototipo/app.py`: versão Streamlit (`streamlit run prototipo/app.py`).
+
 ## Licença
 
 MIT.
