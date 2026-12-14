@@ -8,7 +8,7 @@ O repositório tem três partes:
 
 | Parte | O que faz | Como rodar |
 | --- | --- | --- |
-| `alocacao/` | Gera campi sintéticos e calcula a alocação ótima exata por fluxo máximo | `import alocacao` |
+| `alocacao/` | Gera campi sintéticos, calcula a alocação ótima exata por fluxo máximo e diagnostica o gargalo pelo corte mínimo | `import alocacao` |
 | `reproduzir.py` e `notebooks/` | Reproduz os resultados preliminares (Seção 3.3 do projeto) | `python reproduzir.py` |
 | `prototipo/` | Lê uma planilha de equipe e projetos e mostra a alocação, a ocupação α e a demanda descoberta | `streamlit run prototipo/app.py` |
 
@@ -18,7 +18,7 @@ O repositório tem três partes:
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-pytest -q                        # 4 testes, menos de 1 s
+pytest -q                        # 8 testes, menos de 1 s
 ```
 
 ## O modelo mínimo
@@ -42,9 +42,15 @@ Tabelas em `resultados/*.csv`, figuras em `resultados/*.png`.
 
 O arquivo `dados_exemplo/equipe_ficticia.xlsx` traz uma equipe e uma carteira **fictícias**. Com o teto ligado, a carteira usa 74% das horas livres e mesmo assim deixa 8,3% da demanda descoberta (todos em DE). Sem o teto, cobre tudo. Para usar dados próprios, mantenha as abas e colunas do exemplo.
 
+### Por que falta e o que resolve
+
+O fluxo máximo diz quanto falta; o corte mínimo diz por quê. Para cada projeto descoberto, o protótipo lista as regras que o seguram (pessoas sem horas livres, no teto de 8 h da DE ou no limite de 8 h por projeto) e quantas horas livres sobram em quem não tem competência para ele. Depois testa, uma a uma, as ações possíveis (capacitar ou incluir uma pessoa num projeto descoberto, liberar 4 h de quem está esgotado), recalcula o ótimo exato e mostra as que mais recuperam demanda. No exemplo fictício, capacitar Diego em P06 zera a demanda descoberta. Na versão web, o botão "Testar" aplica a ação na tela.
+
+O total atendido e as recomendações não dependem da alocação escolhida. Quando há várias alocações ótimas, a lista de quem trava pode variar entre a versão Python e a web, porque cada uma escolhe uma das alocações ótimas.
+
 Há duas versões do protótipo, com o mesmo modelo e os mesmos números:
 
-- `prototipo/web/index.html`: versão web, um arquivo só, sem instalar nada. Abra no navegador (funciona sem internet). Calcula o fluxo máximo em JavaScript (algoritmo de Dinic), lê a planilha `.xlsx` no próprio navegador e permite ligar e desligar o teto, mudar a demanda e afastar pessoas clicando no nome. Foi conferida contra a versão Python em 40 instâncias aleatórias (diferença máxima de 1e-12 h).
+- `prototipo/web/index.html`: versão web, um arquivo só, sem instalar nada. Abra no navegador (funciona sem internet). Calcula o fluxo máximo em JavaScript (algoritmo de Dinic), lê a planilha `.xlsx` no próprio navegador e permite ligar e desligar o teto, mudar a demanda e afastar pessoas clicando no nome. Foi conferida contra a versão Python em 40 instâncias aleatórias (diferença máxima de 1e-12 h no total atendido; recomendações idênticas nas 40).
 - `prototipo/app.py`: versão Streamlit (`streamlit run prototipo/app.py`).
 
 ## Licença

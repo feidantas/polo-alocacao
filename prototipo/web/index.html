@@ -58,6 +58,8 @@ tr.off td{color:var(--mute);text-decoration:line-through}
 .bar{height:8px;background:var(--line);margin-top:5px;display:flex}
 .bar>i{display:block;height:100%;background:var(--ink)}.bar>i.r{background:var(--red)}
 pre,.scroll{overflow-x:auto}
+.dl{list-style:none;margin:0;padding:0;border-top:3px solid var(--ink)}.dl li{padding:10px 0;border-bottom:1px solid var(--line);display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}.dl li>span{flex:1 1 260px}
+b.red{color:var(--red)}
 footer{border-top:3px solid var(--ink)}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:no-preference){svg path{transition:stroke-width .35s}}
@@ -93,8 +95,13 @@ footer{border-top:3px solid var(--ink)}
   </div>
   <div>
     <div class="fig" id="fig"><svg id="net" role="img" aria-label="Rede de docentes e projetos com as horas alocadas"></svg></div>
-    <div class="legend"><span><i></i>horas alocadas (espessura)</span><span><i class="r"></i>demanda descoberta</span><span>clique num nome à esquerda para afastar a pessoa</span></div>
+    <div class="legend"><span><i></i>horas alocadas (espessura)</span><span><i class="r"></i>demanda descoberta</span><span><i class="r" style="width:10px;height:10px;border-radius:50%;background:none;border:2px solid var(--red)"></i>pessoa que trava a demanda</span><span>clique num nome à esquerda para afastar a pessoa</span></div>
   </div>
+</section>
+
+<section class="band grid2" id="diag">
+  <div><h2>Por que falta</h2><p class="small" style="margin-top:-6px">Corte mínimo da rede: as regras que seguram cada projeto descoberto.</p><ul class="dl" id="dg"></ul></div>
+  <div><h2>O que resolve</h2><p class="small" style="margin-top:-6px">Cada ação testada sozinha, com o ótimo recalculado. “Testar” aplica a ação na tela.</p><ul class="dl" id="ac"></ul><p class="small" id="sims"></p></div>
 </section>
 
 <section class="band grid2">
@@ -121,7 +128,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const f1=x=>(Math.round(x*10)/10).toLocaleString("pt-BR",{maximumFractionDigits:1});
 const pct=x=>(100*x).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+"%";
-let C=null,off=new Set();
+let C=null,BASE=null,off=new Set(),sims=[];
 
 function campusFrom(doc,proj){
   const cod=proj.map(p=>String(p[0]).trim()),idx=new Map(cod.map((c,j)=>[c,j]));
@@ -155,7 +162,41 @@ function resolver(c,teto,fator){
   const A=Array.from({length:n},()=>new Array(m).fill(0));
   tag.forEach((t,k)=>{if(t)A[t[0]][t[1]]+=E[2*k].f});
   const dt=dem.reduce((a,b)=>a+b,0),livres=c.horas.reduce((a,h,i)=>a+(off.has(i)?0:h),0);
-  return{A,dem,total,dt,u:dt>0?Math.max(0,1-total/dt):0,alpha:livres>0?dt/livres:Infinity};
+  return{A,dem,total,dt,u:dt>0?Math.max(0,1-total/dt):0,alpha:livres>0?dt/livres:Infinity,E,edges,N:2+2*n+m,P,D,DE};
+}
+
+// Diagnóstico pelo corte mínimo: quem trava cada projeto descoberto (igual a alocacao/diagnostico.py)
+function blocos(c,teto,r){
+  const n=c.horas.length,m=c.dem.length,at=c.dem.map((_,j)=>r.A.reduce((a,row)=>a+row[j],0));
+  const falta=r.dem.map((d,j)=>d-at[j]),desc=[...Array(m).keys()].filter(j=>falta[j]>1e-6);
+  if(!desc.length)return[];
+  const entra=Array.from({length:r.N},()=>[]);
+  r.edges.forEach(([u,v,cap],k)=>{const f=r.E[2*k].f;if(cap-f>1e-6)entra[v].push(u);if(f>1e-6)entra[u].push(v)});
+  const alcanca=j=>{const B=new Set([r.P(j)]),q=[r.P(j)];for(let k=0;k<q.length;k++)for(const u of entra[q[k]])if(!B.has(u)){B.add(u);q.push(u)}return B};
+  const grupos=[];
+  for(const j of desc){const B=alcanca(j),g=grupos.find(g=>[...B].some(x=>g.B.has(x)));if(g){g.projs.push(j);B.forEach(x=>g.B.add(x))}else grupos.push({projs:[j],B})}
+  const usadas=r.A.map(row=>row.reduce((a,b)=>a+b,0)),emRem=r.A.map(row=>row.reduce((a,h,j)=>a+(c.rem[j]?h:0),0));
+  return grupos.map(({projs,B})=>{
+    const pb=[...Array(m).keys()].filter(j=>B.has(r.P(j))),semHoras=[],noTeto=[],pares=[];
+    for(let i=0;i<n;i++){if(off.has(i))continue;
+      if(!(B.has(r.D(i))||B.has(r.DE(i))||pb.some(j=>c.apt[i][j])))continue;
+      if(usadas[i]>=c.horas[i]-1e-6)semHoras.push(i);
+      else if(teto&&c.de[i]&&emRem[i]>=TETO-1e-6&&pb.some(j=>c.apt[i][j]&&c.rem[j]))noTeto.push(i);
+      else pb.forEach(j=>{if(c.apt[i][j]&&r.A[i][j]>=MAXP-1e-6)pares.push([i,j])})}
+    const folga=c.horas.reduce((a,h,i)=>a+(off.has(i)||projs.some(j=>c.apt[i][j])?0:Math.max(0,h-usadas[i])),0);
+    return{projs,falta:projs.reduce((a,j)=>a+falta[j],0),semHoras,noTeto,pares,folga};
+  });
+}
+function recomendar(c,teto,fator,r,bl){
+  if(!bl.length)return[];
+  const n=c.horas.length,acoes=[],desc=bl.flatMap(b=>b.projs);
+  for(const j of desc)for(let i=0;i<n;i++){if(off.has(i)||c.apt[i][j])continue;
+    const apt=c.apt.map((row,k)=>k===i?row.map((v,l)=>l===j?1:v):row),g=resolver({...c,apt},teto,fator).total-r.total;
+    if(g>1e-6)acoes.push({tipo:"capacitar",i,j,g})}
+  for(const i of new Set(bl.flatMap(b=>b.semHoras))){const horas=c.horas.map((h,k)=>k===i?h+4:h),g=resolver({...c,horas},teto,fator).total-r.total;
+    if(g>1e-6)acoes.push({tipo:"liberar",i,h:4,g})}
+  acoes.sort((a,b)=>(Math.round(b.g*1e6)-Math.round(a.g*1e6))||((a.tipo!=="capacitar")-(b.tipo!=="capacitar"))||(c.horas[b.i]-c.horas[a.i])||(a.i-b.i));
+  const vistos=new Set();return acoes.filter(a=>!vistos.has(a.i)&&vistos.add(a.i)).slice(0,5);
 }
 
 function render(){
@@ -182,6 +223,16 @@ function render(){
   // alocação
   const js=[...Array(m).keys()].filter(j=>r.at[j]>1e-6),is=[...Array(n).keys()].filter(i=>r.us[i]>1e-6);
   $("ta").innerHTML=`<table><thead><tr><th>Docente</th>${js.map(j=>`<th class="n" title="${esc(C.nomesP[j])}">${esc(C.cod[j])}</th>`).join("")}<th class="n">Total</th></tr></thead><tbody>${is.map(i=>`<tr><td>${esc(C.nomesD[i])}</td>${js.map(j=>`<td class="n">${r.A[i][j]>1e-6?f1(r.A[i][j]):""}</td>`).join("")}<td class="n"><b>${f1(r.us[i])}</b></td></tr>`).join("")}</tbody></table>`;
+  // diagnóstico
+  const bl=blocos(C,teto,r),ac=recomendar(C,teto,fator,r,bl),nm=i=>esc(C.nomesD[i]),lista=xs=>xs.length>1?xs.slice(0,-1).join(", ")+" e "+xs.at(-1):xs.join("");
+  r.trav=new Set(bl.flatMap(b=>[...b.semHoras,...b.noTeto,...b.pares.map(p=>p[0])]));
+  $("dg").innerHTML=bl.length?bl.map(b=>`<li><span><b class="red">${lista(b.projs.map(j=>esc(C.cod[j])))}: faltam ${f1(b.falta)} h/sem.</b> ${[
+      b.semHoras.length?`Sem horas livres: ${lista(b.semHoras.map(nm))}.`:"",
+      b.noTeto.length?`No teto de ${TETO} h em remunerados (DE): ${lista(b.noTeto.map(nm))}.`:"",
+      b.pares.length?`No limite de ${MAXP} h por projeto: ${lista(b.pares.map(([i,j])=>nm(i)+" em "+esc(C.cod[j])))}.`:""].filter(Boolean).join(" ")}${b.folga>1e-6?` <span class="small">Há ${f1(b.folga)} h livres em pessoas sem competência para esses projetos.</span>`:""}</span></li>`).join(""):"<li>Nenhuma regra está travando a carteira.</li>";
+  $("ac").innerHTML=ac.length?ac.map((a,k)=>`<li><span>${a.tipo==="capacitar"?`Capacitar ou incluir <b>${nm(a.i)}</b> em ${esc(C.cod[a.j])} ${esc(C.nomesP[a.j])}`:`Liberar mais ${a.h} h/sem de <b>${nm(a.i)}</b> (ex.: menos gestão no campus)`}: <b>+${f1(a.g)} h/sem</b></span> <button data-k="${k}">Testar</button></li>`).join(""):"<li>Nada a recomendar: a demanda está coberta.</li>";
+  $("ac")._acoes=ac;
+  $("sims").innerHTML=sims.length?`Simulando: ${sims.map(a=>a.tipo==="capacitar"?`${nm(a.i)} em ${esc(C.cod[a.j])}`:`+${a.h} h de ${nm(a.i)}`).join("; ")}. <button id="desf">Desfazer simulações</button>`:"";
   window._r=r;draw();
 }
 
@@ -196,7 +247,7 @@ function draw(){
   for(let i=0;i<n;i++)for(let j=0;j<m;j++)if(C.apt[i][j]){const h=r.A[i][j],x1=xl+8,x2=xr-8,y1=yd(i),y2=yp(j),cx=(x1+x2)/2;
     s+=`<path d="M${x1},${y1} C${cx},${y1} ${cx},${y2} ${x2},${y2}" fill="none" stroke="${h>1e-6?ink:'var(--line)'}" stroke-width="${h>1e-6?1+7*h/mx:1}" stroke-dasharray="${h>1e-6||off.has(i)?'':'3 4'}" opacity="${off.has(i)?.25:h>1e-6?.85:1}"><title>${esc(C.nomesD[i])} → ${esc(C.cod[j])}: ${f1(h)} h/sem</title></path>`}
   for(let i=0;i<n;i++){const nm=narrow?C.nomesD[i].split(" ")[0]:C.nomesD[i];
-    s+=`<g data-i="${i}" style="cursor:pointer" opacity="${off.has(i)?.35:1}"><circle cx="${xl}" cy="${yd(i)}" r="6" fill="${off.has(i)?'var(--bg)':ink}" stroke="${ink}" stroke-width="2"/><text x="${xl-12}" y="${yd(i)+4}" text-anchor="end" font-size="${narrow?11:13}" fill="${ink}" ${off.has(i)?'text-decoration="line-through"':''}>${esc(nm)}</text></g>`}
+    s+=`<g data-i="${i}" style="cursor:pointer" opacity="${off.has(i)?.35:1}"><circle cx="${xl}" cy="${yd(i)}" r="6" fill="${off.has(i)?'var(--bg)':ink}" stroke="${ink}" stroke-width="2"/>${r.trav?.has(i)?`<circle cx="${xl}" cy="${yd(i)}" r="10" fill="none" stroke="${red}" stroke-width="2"/>`:''}<text x="${xl-12}" y="${yd(i)+4}" text-anchor="end" font-size="${narrow?11:13}" fill="${ink}" ${off.has(i)?'text-decoration="line-through"':''}>${esc(nm)}</text></g>`}
   for(let j=0;j<m;j++){const d=Math.max(0,r.dem[j]-r.at[j]),bad=d>1e-6;
     s+=`<rect x="${xr-2}" y="${yp(j)-9}" width="12" height="18" fill="${bad?red:ink}"/><text x="${xr+16}" y="${yp(j)+1}" font-size="13" font-weight="700" fill="${bad?red:ink}">${esc(C.cod[j])}${bad?` −${f1(d)} h`:''}</text>${narrow?'':`<text x="${xr+16}" y="${yp(j)+16}" font-size="11" fill="var(--mute)">${esc(C.nomesP[j].slice(0,30))}</text>`}`}
   net.innerHTML=s;
@@ -207,7 +258,10 @@ $("tg").addEventListener("change",e=>{if(e.target.dataset.i!=null)toggle(+e.targ
 function toggle(i){off.has(i)?off.delete(i):off.add(i);render()}
 $("teto").addEventListener("change",render);$("fator").addEventListener("input",render);
 $("ex").addEventListener("click",()=>{load(campusFrom(EX.docentes,EX.projetos),"Dados de exemplo fictícios.")});
-function load(c,label){C=c;off=new Set();$("fonte").textContent=label;render()}
+function load(c,label){BASE=c;C=c;off=new Set();sims=[];$("fonte").textContent=label;render()}
+function aplicar(){C={...BASE,apt:BASE.apt.map(r=>[...r]),horas:[...BASE.horas]};for(const a of sims){if(a.tipo==="capacitar")C.apt[a.i][a.j]=1;else C.horas[a.i]+=a.h}render()}
+$("ac").addEventListener("click",e=>{const k=e.target.dataset?.k;if(k!=null){sims.push($("ac")._acoes[+k]);aplicar()}});
+$("sims").addEventListener("click",e=>{if(e.target.id==="desf"){sims=[];aplicar()}});
 
 function csv(){const r=window._r;if(!r)return"";const L=[["docente",...C.cod.map((c,j)=>c+" "+C.nomesP[j])].join(";")];C.nomesD.forEach((nm,i)=>L.push([nm,...r.A[i].map(h=>f1(h))].join(";")));return L.join("\n")}
 $("cp").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(csv());$("cpm").textContent="Copiado."}catch{$("cpm").textContent="O navegador não permitiu copiar aqui."}});
@@ -245,7 +299,7 @@ async function abrir(file){try{load(await lerXlsx(file),`Planilha: ${file.name}.
 $("arq").addEventListener("change",e=>{if(e.target.files[0])abrir(e.target.files[0])});
 addEventListener("dragover",e=>e.preventDefault());addEventListener("drop",e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)abrir(f)});
 if(window.top!==window)$("dl").hidden=true;
-window._test={campusFrom,resolver,lerXlsx,EX,setOff:s=>{off=s}};
+window._test={campusFrom,resolver,blocos,recomendar,lerXlsx,EX,setOff:s=>{off=s}};
 load(campusFrom(EX.docentes,EX.projetos),"Dados de exemplo fictícios.");
 }
 </script>

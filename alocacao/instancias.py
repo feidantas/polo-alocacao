@@ -9,8 +9,10 @@ mínima descrita na Seção 3.3 do projeto:
 - cada docente é apto, em média, a 3 projetos (competência s_ij = 1);
 - cada docente dedica no máximo 8 h semanais a cada projeto;
 - metade dos projetos é remunerada (art. 21, XII, Lei 12.772/2012);
-- 60% dos docentes estão em dedicação exclusiva (DE) e, com o teto ligado,
-  somam no máximo 8 h semanais em projetos remunerados (416 h/ano / 52);
+- todos os docentes estão em dedicação exclusiva (DE), como 99,8% dos
+  docentes EBTT do IFMG (frac_de=1.0; sensibilidade_de.py varia isso) e,
+  com o teto ligado, somam no máximo 8 h semanais em projetos remunerados
+  (416 h/ano / 52);
 - a demanda total é alpha vezes a soma das horas livres.
 """
 from __future__ import annotations

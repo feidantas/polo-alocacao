@@ -9,6 +9,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from alocacao import resolver  # noqa: E402
+from alocacao.diagnostico import explicar, recomendar  # noqa: E402
 from alocacao.planilha import ler_planilha, tabelas  # noqa: E402
 
 def pct(x):
@@ -38,6 +39,20 @@ c3.metric("Carteira factível?", "sim" if r.factivel else "não")
 if not r.factivel and campus.alpha < 1:
     st.warning(f"Sobram {100 * (1 - campus.alpha):.0f}% das horas livres, mas ainda falta cobrir {pct(r.u)} da demanda: "
                "falta competência ou horas no lugar certo, não horas no total.")
+
+st.subheader("Por que falta e o que resolve")
+for frase in explicar(campus, r, com_teto):
+    st.markdown(f"- {frase}")
+acoes = recomendar(campus, r, com_teto)
+if acoes:
+    st.markdown("**Ações que mais recuperam demanda** (cada uma testada sozinha, com o ótimo recalculado):")
+    for a in acoes:
+        quem = campus.nomes_docentes[a.pessoa]
+        if a.tipo == "capacitar":
+            o_que = f"Capacitar ou incluir **{quem}** em {campus.nomes_projetos[a.projeto]}"
+        else:
+            o_que = f"Liberar mais {a.horas:.0f} h/sem de **{quem}** (ex.: menos gestão no campus)"
+        st.markdown(f"- {o_que}: +{f'{a.ganho:.1f}'.replace('.', ',')} h/sem atendidas")
 
 t = tabelas(campus, r)
 st.subheader("Projetos (os com demanda descoberta aparecem primeiro)")
